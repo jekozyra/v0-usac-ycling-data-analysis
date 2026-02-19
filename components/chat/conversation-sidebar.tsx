@@ -27,16 +27,18 @@ export function ConversationSidebar({
 }: ConversationSidebarProps) {
   return (
     <>
-      {/* Mobile toggle */}
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={onToggle}
-        className="fixed left-3 top-3 z-50 md:hidden"
-        aria-label={isOpen ? "Close sidebar" : "Open sidebar"}
-      >
-        {isOpen ? <PanelLeftClose className="size-4" /> : <PanelLeft className="size-4" />}
-      </Button>
+      {/* Mobile toggle - only visible on small screens */}
+      {!isOpen && (
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onToggle}
+          className="fixed left-3 top-3 z-50 md:hidden"
+          aria-label="Open sidebar"
+        >
+          <PanelLeft className="size-4" />
+        </Button>
+      )}
 
       {/* Overlay for mobile */}
       {isOpen && (
@@ -46,11 +48,13 @@ export function ConversationSidebar({
         />
       )}
 
+      {/* Sidebar: fixed on mobile, static flex child on desktop (always visible) */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-border bg-sidebar text-sidebar-foreground transition-transform duration-200",
-          "md:relative md:translate-x-0",
-          isOpen ? "translate-x-0" : "-translate-x-full"
+          "flex w-72 shrink-0 flex-col border-r border-border bg-sidebar text-sidebar-foreground",
+          // Mobile: fixed overlay, slides in/out
+          "max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:transition-transform max-md:duration-200",
+          isOpen ? "max-md:translate-x-0" : "max-md:-translate-x-full"
         )}
       >
         {/* Header */}
@@ -71,7 +75,7 @@ export function ConversationSidebar({
               size="icon-sm"
               onClick={onToggle}
               aria-label="Close sidebar"
-              className="hidden text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:inline-flex"
+              className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:hidden"
             >
               <PanelLeftClose className="size-4" />
             </Button>
@@ -121,19 +125,6 @@ export function ConversationSidebar({
           </div>
         </ScrollArea>
       </aside>
-
-      {/* Desktop toggle when sidebar is closed */}
-      {!isOpen && (
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={onToggle}
-          className="fixed left-3 top-3 z-50 hidden md:inline-flex"
-          aria-label="Open sidebar"
-        >
-          <PanelLeft className="size-4" />
-        </Button>
-      )}
     </>
   )
 }
