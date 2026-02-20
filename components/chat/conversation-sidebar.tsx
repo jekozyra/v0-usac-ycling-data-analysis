@@ -1,5 +1,7 @@
 "use client"
 
+import { useState, useRef, useEffect, useCallback } from "react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Plus, Trash2, MessageSquare, PanelLeftClose, PanelLeft } from "lucide-react"
@@ -14,6 +16,130 @@ interface ConversationSidebarProps {
   onDelete: (id: string) => void
   isOpen: boolean
   onToggle: () => void
+}
+
+function ConversationItem({
+  conv,
+  isActive,
+  onSelect,
+  onDelete,
+}: {
+  conv: ConversationSummary
+  isActive: boolean
+  onSelect: (id: string) => void
+  onDelete: (id: string) => void
+}) {
+  const queryClient = useQueryClient()
+  const [isEditing, setIsEditing] = useState(false)
+  const [editValue, setEditValue] = useState(conv.title)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const renameMutation = useMutation({
+    mutationFn: async (title: string) => {
+      const res = await fetch(`/api/conversations/${conv.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title }),
+      })
+      if (!res.ok) throw new Error("Failed to rename")
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["conversations"] })
+    },
+  })
+
+  useEffect(() => {
+    if (isEditing && inputRef.current) {
+      inputRef.current.focus()
+      inputRef.current.select()
+    }
+  }, [isEditing])
+
+  const handleSave = useCallback(() => {
+    const trimmed = editValue.trim()
+    if (trimmed && trimmed !== conv.title) {
+      renameMutation.mutate(trimmed)
+    }
+    setIsEditing(false)
+  }, [editValue, conv.title, renameMutation])
+
+  const handleCancel = useCallback(() => {
+    setEditValue(conv.title)
+    setIsEditing(false)
+  }, [conv.title])
+
+  const handleDoubleClick = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation()
+    setIsEditing(true)
+  }, [])
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === "Enter") {
+        e.preventDefault()
+        handleSave()
+      } else if (e.key === "Escape") {
+        e.preventDefault()
+        handleCancel()
+      }
+    },
+    [handleSave, handleCancel]
+  )
+
+  return (
+    <div
+      className={cn(
+        "group flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors cursor-pointer",
+        isActive
+          ? "bg-sidebar-accent text-sidebar-accent-foreground"
+          : "text-sidebar-foreground hover:bg-sidebar-accent/50"
+      )}
+      onClick={() => !isEditing && onSelect(conv.id)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (!isEditing && (e.key === "Enter" || e.key === " ")) onSelect(conv.id)
+      }}
+    >
+      <MessageSquare className="size-4 shrink-0 text-muted-foreground" />
+
+      {isEditing ? (
+        <input
+          ref={inputRef}
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onBlur={handleSave}
+          onKeyDown={handleKeyDown}
+          onClick={(e) => e.stopPropagation()}
+          className="flex-1 bg-transparent text-sm outline-none ring-1 ring-ring rounded px-1 py-0.5"
+          spellCheck={false}
+        />
+      ) : (
+        <span
+          className="flex-1 truncate"
+          onDoubleClick={handleDoubleClick}
+          title="Double-click to rename"
+        >
+          {conv.title}
+        </span>
+      )}
+
+      {!isEditing && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={(e) => {
+            e.stopPropagation()
+            onDelete(conv.id)
+          }}
+          className="size-6 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive"
+          aria-label={`Delete conversation: ${conv.title}`}
+        >
+          <Trash2 className="size-3" />
+        </Button>
+      )}
+    </div>
+  )
 }
 
 export function ConversationSidebar({
@@ -91,36 +217,13 @@ export function ConversationSidebar({
               </p>
             )}
             {conversations.map((conv) => (
-              <div
+              <ConversationItem
                 key={conv.id}
-                className={cn(
-                  "group flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors cursor-pointer",
-                  activeId === conv.id
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground hover:bg-sidebar-accent/50"
-                )}
-                onClick={() => onSelect(conv.id)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") onSelect(conv.id)
-                }}
-              >
-                <MessageSquare className="size-4 shrink-0 text-muted-foreground" />
-                <span className="flex-1 truncate">{conv.title}</span>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onDelete(conv.id)
-                  }}
-                  className="size-6 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive"
-                  aria-label={`Delete conversation: ${conv.title}`}
-                >
-                  <Trash2 className="size-3" />
-                </Button>
-              </div>
+                conv={conv}
+                isActive={activeId === conv.id}
+                onSelect={onSelect}
+                onDelete={onDelete}
+              />
             ))}
           </div>
         </ScrollArea>

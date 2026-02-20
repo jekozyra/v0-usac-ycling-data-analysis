@@ -1,16 +1,28 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useRef } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { ConversationSidebar } from "@/components/chat/conversation-sidebar"
 import { ChatInterface } from "@/components/chat/chat-interface"
+import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
 import type { ConversationSummary, Conversation } from "@/lib/types"
+import type { ChatInputHandle } from "@/components/chat/chat-input"
 
 export default function Home() {
   const queryClient = useQueryClient()
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [pendingMessage, setPendingMessage] = useState<string | null>(null)
+  const chatInputRef = useRef<ChatInputHandle>(null)
+
+  // Build a ref that points to the underlying textarea for keyboard shortcuts
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const textareaCallbackRef = useCallback(() => {
+    textareaRef.current = chatInputRef.current?.getTextarea() ?? null
+  }, [])
+
+  // We re-derive every render, which is fine since it's cheap
+  textareaRef.current = chatInputRef.current?.getTextarea() ?? null
 
   // Fetch conversation list
   const { data: conversations = [] } = useQuery<ConversationSummary[]>({
@@ -85,6 +97,12 @@ export default function Home() {
     [deleteMutation]
   )
 
+  // Keyboard shortcuts: Cmd/Ctrl+N, /, Escape
+  useKeyboardShortcuts({
+    onNewConversation: handleNewConversation,
+    chatInputRef: textareaRef,
+  })
+
   return (
     <div className="flex h-dvh overflow-hidden bg-background">
       <ConversationSidebar
@@ -102,6 +120,7 @@ export default function Home() {
           onRequestNewConversation={handleNewConversationWithMessage}
           pendingMessage={pendingMessage}
           onPendingMessageConsumed={() => setPendingMessage(null)}
+          chatInputRef={chatInputRef}
         />
       </main>
     </div>

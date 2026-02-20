@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { ChatInput } from "@/components/chat/chat-input"
+import { ChatInput, type ChatInputHandle } from "@/components/chat/chat-input"
 import { MessageList } from "@/components/chat/message-list"
 import { WelcomeScreen } from "@/components/chat/welcome-screen"
 import type { Conversation, ChatResponse, Message } from "@/lib/types"
@@ -12,6 +12,7 @@ interface ChatInterfaceProps {
   onRequestNewConversation?: (initialMessage: string) => void
   pendingMessage?: string | null
   onPendingMessageConsumed?: () => void
+  chatInputRef?: React.RefObject<ChatInputHandle | null>
 }
 
 export function ChatInterface({
@@ -19,11 +20,14 @@ export function ChatInterface({
   onRequestNewConversation,
   pendingMessage,
   onPendingMessageConsumed,
+  chatInputRef,
 }: ChatInterfaceProps) {
   const queryClient = useQueryClient()
+  const lastUserMessageRef = useRef<string | null>(null)
 
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
+      lastUserMessageRef.current = message
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -102,6 +106,12 @@ export function ChatInterface({
     [conversation, chatMutation]
   )
 
+  const handleRetry = useCallback(() => {
+    if (lastUserMessageRef.current && conversation) {
+      chatMutation.mutate(lastUserMessageRef.current)
+    }
+  }, [chatMutation, conversation])
+
   const handleSqlExecuted = useCallback(
     (
       messageId: string,
@@ -146,12 +156,15 @@ export function ChatInterface({
         <MessageList
           messages={conversation.messages}
           conversationId={conversation.id}
+          isLoading={chatMutation.isPending}
+          error={chatMutation.error}
+          onRetry={handleRetry}
           onSqlExecuted={handleSqlExecuted}
         />
       ) : (
         <WelcomeScreen onSuggestionClick={handleSend} />
       )}
-      <ChatInput onSend={handleSend} isLoading={chatMutation.isPending} />
+      <ChatInput ref={chatInputRef} onSend={handleSend} isLoading={chatMutation.isPending} />
     </div>
   )
 }

@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useMutation } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
+import { CopyButton } from "@/components/ui/copy-button"
 import { ChevronDown, ChevronRight, Code, Pencil, Play, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Message, ExecuteSqlResponse } from "@/lib/types"
@@ -129,21 +130,24 @@ export function SqlViewer({ sql, conversationId, messageId, onSqlExecuted }: Sql
             </div>
           ) : (
             <div className="relative">
-              <pre className="overflow-x-auto p-3 font-mono text-xs leading-relaxed">
+              <pre className="overflow-x-auto p-3 pr-24 font-mono text-xs leading-relaxed">
                 <code>{highlightSql(sql)}</code>
               </pre>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setIsEditing(true)
-                  setEditedSql(sql)
-                }}
-                className="absolute right-2 top-2 gap-1.5 text-xs text-muted-foreground"
-              >
-                <Pencil className="size-3" />
-                Edit
-              </Button>
+              <div className="absolute right-2 top-2 flex items-center gap-1">
+                <CopyButton value={sql} />
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setIsEditing(true)
+                    setEditedSql(sql)
+                  }}
+                  className="gap-1.5 text-xs text-muted-foreground"
+                >
+                  <Pencil className="size-3" />
+                  Edit
+                </Button>
+              </div>
             </div>
           )}
         </div>

@@ -69,6 +69,14 @@ export function addMessage(
   return message
 }
 
+export function renameConversation(id: string, title: string): boolean {
+  const conversation = conversations.get(id)
+  if (!conversation) return false
+  conversation.title = title
+  conversation.updatedAt = new Date().toISOString()
+  return true
+}
+
 export function updateMessageResults(
   conversationId: string,
   messageId: string,
